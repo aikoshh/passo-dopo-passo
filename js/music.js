@@ -39,7 +39,7 @@ export function createMusic(getContext, clock = { every: (fn, ms) => setInterval
   let timer = null, master = null, noise = null, ctx = null;
   let index = 0, nextTime = 0, level = 0, ducked = false, mood = 'carica';
 
-  const target = () => level * (ducked ? 0.18 : 0.6);
+  const target = () => level * (ducked ? 0.3 : 1.2);
   const applyLevel = () => master?.gain.setTargetAtTime(target(), ctx.currentTime, 0.12);
 
   function noiseBuffer() {
