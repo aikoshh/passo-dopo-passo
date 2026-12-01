@@ -36,7 +36,7 @@ function normalizeConfig(raw) {
     phrases[cat] = Array.isArray(given) ? given.filter(p => typeof p === 'string') : def;
   }
   return {
-    exercises: list('exercises', named),
+    exercises: list('exercises', named).map(e => ({ ...e, secPerRep: num(e.secPerRep, 3) })),
     workouts: list('workouts', named).map(w => ({
       ...w, focus: str(w.focus),
       warmup: arr(w.warmup).filter(isObj), main: arr(w.main).filter(isObj), cooldown: arr(w.cooldown).filter(isObj),
@@ -45,7 +45,7 @@ function normalizeConfig(raw) {
       ? raw.stairsPlan.filter(Array.isArray).map(w => w.map(v => clamp(Math.round(num(v, 0)), 0, 200))).filter(w => w.length)
       : base.stairsPlan,
     phrases,
-    badges: list('badges', named),
+    badges: list('badges', named).map(b => ({ ...b, threshold: num(b.threshold, 0) })),
     features: mergeSettings(base.features, raw.features),
     timing: mergeSettings(base.timing, raw.timing),
   };
@@ -72,6 +72,7 @@ export function normalizeState(raw) {
     measures: arr(s.measures).filter(dated),
     badges: isObj(s.badges) ? { ...s.badges } : {},
     stairsDone: Math.max(0, Math.round(num(s.stairsDone, 0))),
+    ideas: str(s.ideas),
     config: normalizeConfig(s.config),
   };
 }
@@ -175,6 +176,13 @@ export function stairsWeeksDone(state) {
   return weeks;
 }
 
+// rampe da proporre oggi: zero nei giorni di riposo o con la funzione spenta
+export function flightsFor(state, today) {
+  const days = state.profile.trainingDays.length ? state.profile.trainingDays : ALL_DAYS;
+  if (!state.config.features.scale || !days.includes(weekday(today))) return 0;
+  return stairsToday(state)?.flights ?? 0;
+}
+
 /* ---------- serie, statistiche, badge ---------- */
 export function streak(history, trainingDays, today) {
   const days = new Set(history.map(h => h.date));
@@ -205,10 +213,26 @@ export function earnedBadges(state, today) {
   return state.config.badges.filter(b => b.threshold > 0 && s[b.metric] >= b.threshold).map(b => b.id);
 }
 
+// Aggiunge la seduta allo storico. Il programma scale avanza al massimo di un giorno per data.
+export function applySession(state, result, today) {
+  const advanced = result.flightsTarget > 0 && result.flights >= result.flightsTarget
+    && !state.history.some(h => h.date === today && h.stairsAdvanced);
+  const entry = { ...result, date: today, stairsAdvanced: advanced, feedback: null };
+  state.history.push(entry);
+  if (advanced) state.stairsDone++;
+  const newBadges = [];
+  for (const id of earnedBadges(state, today)) {
+    if (state.badges[id]) continue;
+    state.badges[id] = today;
+    newBadges.push(state.config.badges.find(b => b.id === id));
+  }
+  return { entry, newBadges };
+}
+
 export function nextWorkout(state) {
   const list = state.config.workouts;
   if (!list.length) return null;
-  const last = [...state.history].reverse().find(h => !h.quick && !h.stairsOnly);
+  const last = [...state.history].reverse().find(h => !h.quick && !h.stairsOnly && !h.partial);
   const i = last ? list.findIndex(w => w.id === last.workoutId) : -1;
   return list[(i + 1) % list.length];
 }

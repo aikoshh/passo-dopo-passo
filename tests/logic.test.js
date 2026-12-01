@@ -179,3 +179,48 @@ test('il calendario .ics ripete nei giorni scelti', () => {
 test('esc neutralizza HTML nei testi scritti a mano', () => {
   assert.equal(L.esc('<img src=x onerror="a()">&\''), '&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;');
 });
+
+test('le rampe si propongono solo nei giorni di allenamento e con la funzione attiva', () => {
+  const s = fresh();
+  assert.ok(L.flightsFor(s, '2026-12-01') > 0); // martedì
+  assert.equal(L.flightsFor(s, '2026-12-02'), 0); // mercoledì, riposo
+  s.config.features.scale = false;
+  assert.equal(L.flightsFor(s, '2026-12-01'), 0);
+});
+
+const result = extra => ({ workoutId: 'gambe', level: 1, quick: false, stairsOnly: false, partial: false, flights: 5, flightsTarget: 5, minutes: 30, ...extra });
+
+test('registrare una seduta salva storico, badge e avanza le scale una sola volta al giorno', () => {
+  const s = fresh();
+  const first = L.applySession(s, result(), '2026-12-01');
+  assert.equal(s.history.length, 1);
+  assert.equal(s.stairsDone, 1);
+  assert.ok(first.newBadges.some(b => b.id === 'primo-passo'));
+  assert.equal(s.badges['primo-passo'], '2026-12-01');
+  const second = L.applySession(s, result({ stairsOnly: true }), '2026-12-01');
+  assert.equal(s.stairsDone, 1);
+  assert.ok(!second.newBadges.some(b => b.id === 'primo-passo'));
+});
+
+test('rampe incomplete non fanno avanzare il programma', () => {
+  const s = fresh();
+  L.applySession(s, result({ flights: 3 }), '2026-12-01');
+  assert.equal(s.stairsDone, 0);
+  L.applySession(s, result({ flights: 0, flightsTarget: 0 }), '2026-12-02');
+  assert.equal(s.stairsDone, 0);
+});
+
+test('una seduta interrotta conta per la serie ma non fa ruotare le schede', () => {
+  const s = fresh();
+  L.applySession(s, result({ partial: true, flights: 0 }), '2026-12-01');
+  assert.equal(L.streak(s.history, WEEK, '2026-12-01'), 1);
+  assert.equal(L.nextWorkout(s).id, 'gambe');
+});
+
+test('i valori numerici di un file importato restano numeri', () => {
+  const s = L.normalizeState({ config: { badges: [{ id: 'x', name: 'X', metric: 'sessions', threshold: '<img>' }], exercises: [{ id: 'a', name: 'A', secPerRep: '<b>' }] }, ideas: 'un diario' });
+  assert.equal(s.config.badges[0].threshold, 0);
+  assert.equal(s.config.exercises[0].secPerRep, 3);
+  assert.equal(s.ideas, 'un diario');
+  assert.equal(L.normalizeState(null).ideas, '');
+});

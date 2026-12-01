@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Passo dopo passo</title>
+  <meta name="description" content="Allenamento a casa: mezz’ora al giorno, un passo alla volta.">
+  <meta name="theme-color" content="#4a1d52">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Passo dopo passo">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main id="view"></main>
+  <nav id="tabs" hidden>
+    <button data-tab="oggi"><span aria-hidden="true">☀️</span>Oggi</button>
+    <button data-tab="scale"><span aria-hidden="true">🪜</span>Scale</button>
+    <button data-tab="progressi"><span aria-hidden="true">📈</span>Progressi</button>
+    <button data-tab="impostazioni"><span aria-hidden="true">⚙️</span>Impostazioni</button>
+  </nav>
+  <div id="player" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Per usare l’app serve JavaScript attivo.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

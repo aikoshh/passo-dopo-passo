@@ -1,0 +1,17 @@
+{
+  "name": "Passo dopo passo",
+  "short_name": "Passo a passo",
+  "description": "Allenamento a casa: mezz’ora al giorno, un passo alla volta.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf5fb",
+  "theme_color": "#4a1d52",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
