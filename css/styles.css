@@ -177,8 +177,13 @@ progress::-moz-progress-bar { background: var(--accent); }
 .p-intro .figure { height: 190px; flex: none; }
 .p-close { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); font-weight: 800; }
 .p-intro .p-close { align-self: flex-start; }
-.p-close[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-.p-close[aria-pressed="true"] { background: var(--sun); border-color: var(--sun); color: #35183f; }
+.p-music { display: flex; justify-content: center; gap: .5rem; margin-top: .4rem; }
+.chip.power { font-weight: 800; }
+.chip.power[aria-pressed="true"] { background: var(--sun); border-color: var(--sun); color: #35183f; }
+.chip.power[aria-pressed="false"] { color: var(--soft); }
+.songs { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.songs legend { width: 100%; }
+.songs .power { flex-basis: 100%; }
 .p-screen header { display: flex; align-items: center; gap: .8rem; }
 .p-progress { flex: 1; font-weight: 700; font-size: .9rem; }
 .p-stage { flex: 1 1 150px; min-height: 110px; max-height: 240px; margin: .3rem 0; }
@@ -232,6 +237,10 @@ progress::-moz-progress-bar { background: var(--accent); }
   .p-screen .phrase { font-size: .95rem; margin: .1rem 0; line-height: 1.3; }
   .p-screen .huge { min-height: 54px; margin: .25rem 0; }
   .p-controls .row .btn { min-height: 44px; margin: 0; font-size: .85rem; }
+  .p-music { margin-top: .2rem; }
+  .p-music .chip { min-height: 38px; padding: .2rem .8rem; font-size: .85rem; }
+  .p-intro .figure { height: 90px; }
+  .p-intro h1 { font-size: 1.3rem; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

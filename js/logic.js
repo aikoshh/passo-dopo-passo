@@ -1,5 +1,6 @@
 // Logica pura: niente DOM, niente archivio.
 import { defaultConfig } from './defaults.js';
+import { STYLES } from './music.js';
 
 export const APP_ID = 'passo-dopo-passo';
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -67,6 +68,7 @@ export function normalizeState(raw) {
       theme: ['auto', 'chiaro', 'scuro'].includes(p.theme) ? p.theme : 'auto',
       voiceRate: clamp(num(p.voiceRate, 1), 0.6, 1.4),
       musicVolume: clamp(num(p.musicVolume, 0.5), 0, 1),
+      musicStyle: Object.hasOwn(STYLES, p.musicStyle) ? p.musicStyle : 'pop',
       onboarded: p.onboarded === true,
     },
     history: arr(s.history).filter(dated),

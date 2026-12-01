@@ -117,3 +117,14 @@ test('la prova col file audio riferisce se il telefono lo avvia o lo rifiuta', a
 test('il resoconto dei suoni dice in che stato è il motore audio', () => {
   assert.equal(audio.engineState(), 'assente');
 });
+
+test('avviare la musica dall’app fa partire davvero un brano in ciclo, e spegnerla lo ferma', () => {
+  phone({}); globalThis.Audio = FakeAudio; players.length = 0;
+  audio.configure({ config: { features: { voce: true, suoni: true, musica: true } }, profile: { voiceRate: 1, musicVolume: 0.5, musicStyle: 'dance' } });
+  audio.musicOn();
+  const song = players.find(p => p.loop && String(p.src).startsWith('blob:'));
+  assert.ok(song, 'nessun lettore creato');
+  assert.equal(song.paused, false);
+  audio.musicOff();
+  assert.equal(song.paused, true);
+});

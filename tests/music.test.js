@@ -1,86 +1,107 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createMusic, eventsAt, LOOP, STEP_SECONDS } from '../js/music.js';
+import { createMusic, eventsAt, renderLoop, loopSteps, STYLES, RATE } from '../js/music.js';
 import { normalizeState } from '../js/logic.js';
 
-// audio finto: registra quando partono le note
-function fakeContext() {
-  const starts = [];
-  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime(v) { this.value = v; } });
-  const node = () => ({ connect(next) { return next; }, disconnect() {}, gain: param(), frequency: param() });
-  const source = () => ({ ...node(), type: '', buffer: null, start: t => starts.push(t), stop() {} });
-  const gains = [];
-  return {
-    currentTime: 0, sampleRate: 8000, destination: node(), starts, gains,
-    createGain() { const g = node(); gains.push(g); return g; },
-    createOscillator: source, createBufferSource: source, createBiquadFilter: node,
-    createBuffer: (c, length) => ({ getChannelData: () => new Float32Array(length) }),
+const rms = a => Math.sqrt(a.reduce((n, v) => n + v * v, 0) / a.length);
+const ids = Object.keys(STYLES);
+
+test('ci sono 4 brani a scelta, ognuno con un nome', () => {
+  assert.equal(ids.length, 4);
+  assert.ok(ids.every(id => STYLES[id].name));
+});
+
+test('ogni brano dura almeno 12 secondi, senza buchi di silenzio né distorsioni', () => {
+  for (const id of [...ids, 'calma']) {
+    const loop = renderLoop(id, 1);
+    assert.ok(loop.length >= RATE * 12, `${id}: troppo corto`);
+    for (let at = 0; at + RATE <= loop.length; at += RATE) assert.ok(rms(loop.subarray(at, at + RATE)) > 150, `${id}: silenzio al secondo ${at / RATE}`);
+    assert.ok(loop.reduce((m, v) => Math.max(m, Math.abs(v)), 0) < 32767, `${id}: distorce`);
+  }
+});
+
+test('i brani sono davvero diversi fra loro', () => {
+  const prints = ids.map(id => JSON.stringify(Array.from({ length: loopSteps }, (_, i) => eventsAt(i, id))));
+  assert.equal(new Set(prints).size, 4);
+});
+
+test('il volume scelto è dentro il brano (su iPhone non si regola dal lettore)', () => {
+  assert.ok(rms(renderLoop('pop', 1)) > 1.8 * rms(renderLoop('pop', 0.4)));
+});
+
+test('la versione per l’allungamento non ha percussioni', () => {
+  const all = Array.from({ length: loopSteps }, (_, i) => eventsAt(i, 'calma')).flat();
+  assert.ok(all.length > 0);
+  assert.ok(!all.some(e => ['cassa', 'piatto', 'battito'].includes(e.kind)));
+});
+
+function rig({ refuse = false } = {}) {
+  const made = [];
+  let watch = null;
+  const element = () => {
+    const el = { src: '', loop: false, paused: true, plays: 0, setAttribute() {}, pause() { this.paused = true; },
+      play() { this.plays++; if (refuse) return Promise.reject(new Error('no')); this.paused = false; return Promise.resolve(); } };
+    made.push(el);
+    return el;
   };
-}
-function rig() {
-  const ctx = fakeContext();
-  let tick = null;
-  const music = createMusic(() => ctx, { every: fn => { tick = fn; return 1; }, cancel: () => { tick = null; } });
-  return { ctx, music, run: () => tick?.(), running: () => tick !== null };
+  const music = createMusic({ element, url: key => `blob:${key}`, every: fn => { watch = fn; return 1; }, cancel: () => { watch = null; } });
+  return { made, music, check: () => watch?.(), watching: () => watch !== null };
 }
 
-test('la base ha ritmo e melodia; la versione calma non ha percussioni', () => {
-  const all = mood => Array.from({ length: LOOP }, (_, i) => eventsAt(i, mood)).flat();
-  const kinds = new Set(all('carica').map(e => e.kind));
-  for (const k of ['cassa', 'piatto', 'battito', 'basso', 'melodia']) assert.ok(kinds.has(k), k);
-  const calm = all('calma');
-  assert.ok(calm.length > 0);
-  assert.ok(!calm.some(e => ['cassa', 'piatto', 'battito'].includes(e.kind)));
-  assert.deepEqual(eventsAt(LOOP, 'carica'), eventsAt(0, 'carica'));
+test('la musica parte in ciclo continuo con un solo lettore', () => {
+  const { made, music } = rig();
+  music.start('pop', 0.5); music.start('pop', 0.5);
+  assert.equal(made.length, 1);
+  assert.equal(made[0].loop, true);
+  assert.equal(made[0].plays, 1);
+  assert.equal(music.playing, true);
 });
 
-test('programma le note solo poco in anticipo e continua col passare del tempo', () => {
-  const { ctx, music, run } = rig();
-  music.start(0.5); run();
-  assert.ok(ctx.starts.length > 0);
-  assert.ok(Math.max(...ctx.starts) <= 0.4);
-  const before = ctx.starts.length;
-  ctx.currentTime = 1; run();
-  assert.ok(ctx.starts.length > before);
+test('se il telefono la ferma (per esempio quando parla la voce), riparte da sola', () => {
+  const { made, music, check } = rig();
+  music.start('pop', 0.5);
+  made[0].paused = true;
+  check();
+  assert.equal(made[0].paused, false);
 });
 
-test('al ritorno dal secondo piano non suona tutte le note arretrate insieme', () => {
-  const { ctx, music, run } = rig();
-  music.start(0.5); run();
-  const before = ctx.starts.length;
-  ctx.currentTime = 300; run();
-  const added = ctx.starts.slice(before);
-  assert.ok(added.every(t => t >= 300), 'nessuna nota nel passato');
-  assert.ok(added.length < 6 * (0.4 / STEP_SECONDS + 1), `troppe note: ${added.length}`);
-});
-
-test('stop ferma la musica; volume zero non la avvia', () => {
-  const { ctx, music, running } = rig();
-  music.start(0.5); music.stop();
-  assert.equal(running(), false);
+test('spenta resta spenta', () => {
+  const { made, music, check, watching } = rig();
+  music.start('pop', 0.5); music.stop(); check();
+  assert.equal(made[0].paused, true);
+  assert.equal(watching(), false);
   assert.equal(music.playing, false);
-  ctx.starts.length = 0;
-  music.start(0);
-  assert.equal(running(), false);
 });
 
-test('si abbassa mentre parla la voce e poi torna al volume scelto', () => {
-  const { ctx, music } = rig();
-  music.start(0.8);
-  const master = ctx.gains[0].gain;
-  const full = master.value;
-  music.duck(true);
-  assert.ok(master.value < full / 2);
-  music.duck(false);
-  assert.equal(master.value, full);
+test('cambiare brano o passare all’allungamento usa lo stesso lettore', () => {
+  const { made, music } = rig();
+  music.start('pop', 0.5);
+  const first = made[0].src;
+  music.start('dance', 0.5);
+  assert.notEqual(made[0].src, first);
+  music.mood('calma');
+  assert.match(made[0].src, /calma/);
+  music.mood('carica');
+  assert.match(made[0].src, /dance/);
+  assert.equal(made.length, 1);
 });
 
-test('chi aveva già l’app riceve la musica accesa con un volume di partenza', () => {
+test('a volume zero non parte; un rifiuto del telefono non dà errori', () => {
+  const quiet = rig();
+  quiet.music.start('pop', 0);
+  assert.equal(quiet.music.playing, false);
+  assert.doesNotThrow(() => rig({ refuse: true }).music.start('pop', 0.5));
+});
+
+test('chi aveva già l’app riceve musica accesa, volume e brano di partenza', () => {
   const old = normalizeState({ profile: { name: 'A' }, config: { features: { voce: false } } });
   assert.equal(old.config.features.musica, true);
   assert.equal(old.config.features.voce, false);
   assert.equal(old.profile.musicVolume, 0.5);
+  assert.equal(old.profile.musicStyle, 'pop');
+  assert.equal(normalizeState({ profile: { musicStyle: 'latina' } }).profile.musicStyle, 'latina');
+  assert.equal(normalizeState({ profile: { musicStyle: '<x>', musicVolume: 9 } }).profile.musicStyle, 'pop');
   assert.equal(normalizeState({ profile: { musicVolume: 9 } }).profile.musicVolume, 1);
 });
 

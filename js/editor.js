@@ -3,6 +3,7 @@ import * as L from './logic.js';
 import { esc } from './logic.js';
 import { defaultConfig } from './defaults.js';
 import { figure, FIGURES } from './figures.js';
+import { STYLES } from './music.js';
 import { actions, $, toast, confirmAction, download } from './dom.js';
 import { dayPicker } from './views.js';
 import { unlock, configure, beep, diagnostics, musicPreview, musicOff, release, fileBeep, engineState, engineTime } from './audio.js';
@@ -49,7 +50,7 @@ export function settings(ctx, root) {
 function index(ctx, root) {
   root.innerHTML = `<header class="top"><h1>Impostazioni</h1></header>
     <ul class="menu">${PAGES.map(([id, icon, title, sub]) => `<li><button data-action="open" data-page="${id}"><span aria-hidden="true">${icon}</span><b>${title}</b><small>${sub}</small></button></li>`).join('')}</ul>
-    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.3</p>`;
+    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.4</p>`;
   actions(root, { open: el => go(ctx, el.dataset.page) });
 }
 
@@ -83,7 +84,7 @@ function profilo(ctx, root) {
     }, 1000);
   };
   // la prova usa la velocità scelta anche prima di salvare
-  const trial = () => ({ ...ctx.state, profile: { ...p, voiceRate: Number($('[name=rate]', root).value), musicVolume: Number($('[name=music]', root).value) } });
+  const trial = () => ({ ...ctx.state, profile: { ...p, voiceRate: Number($('[name=rate]', root).value), musicVolume: Number($('[name=music]', root).value), musicStyle: $('[name=song]', root).value } });
   page(ctx, root, 'Profilo e preferenze', null, `<form class="main card">
     ${field('Nome', `<input name="name" maxlength="30" value="${esc(p.name)}">`)}
     <fieldset><legend>Giorni di allenamento</legend>${dayPicker(p.trainingDays)}</fieldset>
@@ -95,13 +96,14 @@ function profilo(ctx, root) {
     <button type="button" class="btn secondary" data-action="tone">Prova il bip</button>
     <button type="button" class="btn secondary" data-action="filetone">Prova il bip 2 (file audio)</button>
     <p class="notice" id="audio-status" role="status">Alza il volume con i tasti laterali mentre ascolti.</p>
+    ${field('Brano', `<select name="song">${options(Object.fromEntries(Object.entries(STYLES).map(([id, s]) => [id, s.name])), p.musicStyle)}</select>`)}
     ${field('Volume della musica', `<input name="music" type="range" min="0" max="1" step="0.1" value="${p.musicVolume}">`)}
     <button type="button" class="btn secondary" data-action="song">Ascolta la musica</button>
     <button class="btn primary">Salva</button></form>`, {
     submit(data) {
       const days = data.getAll('days').map(Number);
       if (!days.length) { toast('Scegli almeno un giorno.'); return; }
-      Object.assign(p, { name: String(data.get('name')).trim(), trainingDays: days, level: Number(data.get('level')), stepsPerFlight: Number(data.get('steps')), theme: data.get('theme'), voiceRate: Number(data.get('rate')), musicVolume: Number(data.get('music')) });
+      Object.assign(p, { name: String(data.get('name')).trim(), trainingDays: days, level: Number(data.get('level')), stepsPerFlight: Number(data.get('steps')), theme: data.get('theme'), voiceRate: Number(data.get('rate')), musicVolume: Number(data.get('music')), musicStyle: data.get('song') });
       saved(ctx); ctx.applyTheme();
     },
     map: {

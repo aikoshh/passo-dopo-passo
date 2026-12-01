@@ -3,6 +3,7 @@ import { buildSession, estimateSeconds, pickPhrase, applySession, suggestLevel, 
 import { createTimer } from './timer.js';
 import { figure } from './figures.js';
 import * as audio from './audio.js';
+import { STYLES } from './music.js';
 import { $, actions, choose, confetti, toast } from './dom.js';
 
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -39,11 +40,22 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       <h1>${esc(stairsOnly ? 'Le scale di oggi' : quick ? `${workout.name}, versione rapida` : workout.name)}</h1>
       <p class="phrase">${esc(text)}</p>
       <p class="muted">Circa ${Math.round(total / 60)} minuti${stairsFlights && !quick ? `, con ${stairsFlights} rampe` : ''}. Tieni lo schermo acceso e il volume alto.</p>
+      <fieldset class="songs"><legend>Musica</legend>
+        <button class="chip power" data-action="music" aria-pressed="${config.features.musica}">${musicLabel()}</button>
+        ${Object.entries(STYLES).map(([id, s]) => `<button class="chip" data-action="song" data-id="${id}" aria-pressed="${state.profile.musicStyle === id}">${s.name}</button>`).join('')}
+      </fieldset>
       <button class="btn primary huge" data-action="begin">Iniziamo</button>
     </div>`;
     actions(root, {
       close,
+      music: toggleMusic,
+      song(el) {
+        state.profile.musicStyle = el.dataset.id;
+        ctx.save();
+        root.querySelectorAll('[data-action="song"]').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
+      },
       begin() {
+        audio.configure(state);
         audio.unlock(text);
         audio.musicOn();
         audio.keepAwake(true);
@@ -140,9 +152,12 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       <header>
         <button class="p-close" data-action="close" aria-label="Chiudi la seduta">✕</button>
         <div class="p-progress"><span>${PHASE[step.phase] || ''}</span><progress max="${total}" value="${workIndex}"></progress></div>
-        <button class="p-close" data-action="music" aria-label="Musica" aria-pressed="${config.features.musica}">♫</button>
         <button class="p-close" data-action="pause" id="pause" aria-label="${timer.paused ? 'Riprendi' : 'Pausa'}">${timer.paused ? '▶' : '❚❚'}</button>
       </header>
+      <div class="p-music">
+        <button class="chip power" data-action="music" aria-pressed="${config.features.musica}">${musicLabel()}</button>
+        <button class="chip" data-action="nextSong" aria-label="Cambia brano">${STYLES[state.profile.musicStyle].name} ⏭</button>
+      </div>
       <div class="p-stage">${step.kind === 'stairs' ? stairsArt(step.flights, flights) : figure(ex.figure)}</div>
       <h1>${esc(title)}</h1>
       <p class="cue">${esc(sub)}</p>
@@ -162,7 +177,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     </div>`;
 
     actions(root, {
-      close, music: toggleMusic, pause: togglePause, prev: previous, gentle: useGentle, hurt,
+      close, music: toggleMusic, nextSong, pause: togglePause, prev: previous, gentle: useGentle, hurt,
       next() { if (step.kind === 'work') workDone++; resumeIfPaused(); next(); },
       skip() { resumeIfPaused(); skipExercise(); },
       more() { activeSeconds += timer.elapsed(); const left = timer.remaining() + 15; step = { ...step, seconds: left }; timer.start(left); ui.second = null; },
@@ -233,12 +248,33 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     else if (choice === 'stop') close();
   }
 
-  function toggleMusic() {
-    config.features.musica = !config.features.musica;
+  function musicLabel() { return `♫ Musica ${config.features.musica ? 'ON' : 'OFF'}`; }
+
+  // durante la seduta la musica segue subito la scelta; nella schermata iniziale parte con "Iniziamo"
+  function refreshMusic() {
     ctx.save();
     audio.configure(state);
-    $('[data-action="music"]', root).setAttribute('aria-pressed', String(config.features.musica));
+    if (index < 0) return;
     if (config.features.musica && !timer.paused) audio.musicOn(); else audio.musicOff();
+  }
+
+  function nextSong(button) {
+    const ids = Object.keys(STYLES);
+    state.profile.musicStyle = ids[(ids.indexOf(state.profile.musicStyle) + 1) % ids.length];
+    config.features.musica = true; // chi sceglie un brano vuole sentirlo
+    const power = $('[data-action="music"]', root);
+    power.textContent = musicLabel();
+    power.setAttribute('aria-pressed', 'true');
+    button.textContent = `${STYLES[state.profile.musicStyle].name} ⏭`;
+    refreshMusic();
+    if (step?.phase === 'allungamento') toast('Il nuovo brano si sentirà nella prossima seduta: ora c’è la musica calma.');
+  }
+
+  function toggleMusic(button) {
+    config.features.musica = !config.features.musica;
+    button.textContent = musicLabel();
+    button.setAttribute('aria-pressed', String(config.features.musica));
+    refreshMusic();
     if (config.features.musica && !state.profile.musicVolume) toast('Il volume della musica è a zero: alzalo dal Profilo.');
   }
 

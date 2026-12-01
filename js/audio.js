@@ -1,17 +1,19 @@
 // Voce, bip, musica e schermo acceso. Su iPhone l'audio parte solo dopo un tocco: vedi unlock().
 import { createMusic } from './music.js';
+import { wavBytes } from './wav.js';
+
+export { wavBytes };
 
 let ctx = null;
 let lock = null;
 let wantLock = false;
-let prefs = { voice: true, sounds: true, rate: 1, music: 0.5 };
-let duckTimer = null;
+let prefs = { voice: true, sounds: true, rate: 1, music: 0.5, style: 'pop' };
 let previewTimer = null;
-const music = createMusic(() => ctx);
+const music = createMusic();
 
 export function configure(state) {
   const { voce, suoni, musica } = state.config.features;
-  prefs = { voice: voce, sounds: suoni, rate: state.profile.voiceRate, music: musica ? state.profile.musicVolume : 0 };
+  prefs = { voice: voce, sounds: suoni, rate: state.profile.voiceRate, music: musica ? state.profile.musicVolume : 0, style: state.profile.musicStyle };
 }
 
 // Su iPhone, col tasto silenzioso o in vibrazione, una pagina "ambientale" resta muta.
@@ -24,19 +26,6 @@ function playbackMode() {
 const RATE = 8000;
 let keeper = null;
 let releaseTimer = null;
-
-export function wavBytes(samples, rate) {
-  const bytes = new Uint8Array(44 + samples.length * 2);
-  const view = new DataView(bytes.buffer);
-  const text = (at, s) => [...s].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
-  text(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt ');
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  text(36, 'data'); view.setUint32(40, samples.length * 2, true);
-  samples.forEach((v, i) => view.setInt16(44 + i * 2, v, true));
-  return bytes;
-}
 
 const player = samples => {
   const a = new globalThis.Audio(URL.createObjectURL(new Blob([wavBytes(samples, RATE)], { type: 'audio/wav' })));
@@ -110,28 +99,16 @@ export function say(text, { interrupt = true, onStatus } = {}) {
   if (voice) u.voice = voice;
   u.rate = prefs.rate;
   u.pitch = 1.05;
-  // la musica si abbassa mentre si parla; il timer copre i telefoni che non avvisano della fine
-  duck(true, (String(text).length * 90) / prefs.rate + 1500);
   if (onStatus) u.onstart = () => onStatus('partita');
-  u.onend = () => { if (!speechSynthesis.pending) duck(false); };
   u.onerror = e => onStatus?.(`errore: ${e.error || 'sconosciuto'}`);
   speechSynthesis.speak(u);
 }
 
-function duck(on, forMs) {
-  clearTimeout(duckTimer);
-  music.duck(on);
-  if (on && forMs) {
-    duckTimer = setTimeout(() => music.duck(false), forMs);
-    duckTimer.unref?.();
-  }
-}
-
-export const hush = () => { window.speechSynthesis?.cancel(); duck(false); };
+export const hush = () => window.speechSynthesis?.cancel();
 
 export function musicOn() {
   clearTimeout(previewTimer);
-  try { music.start(prefs.music); } catch { music.stop(); }
+  try { music.start(prefs.style, prefs.music); } catch (e) { music.stop(); console.error('Musica non avviata:', e); }
 }
 export const musicOff = () => { clearTimeout(previewTimer); music.stop(); };
 export const musicMood = name => music.mood(name);
