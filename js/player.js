@@ -44,9 +44,8 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     actions(root, {
       close,
       begin() {
-        audio.unlock();
+        audio.unlock(text);
         audio.keepAwake(true);
-        audio.say(text);
         ticker = setInterval(tick, 200);
         next();
       },
@@ -90,13 +89,15 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
 
   function announce() {
     const ex = exerciseOf(step);
-    if (step.kind === 'prep') audio.say(`Prossimo: ${ex.name}. ${ex.cue}`);
-    else if (step.kind === 'rest') audio.say(phrase('recupero') || 'Recupero.');
-    else if (step.kind === 'stairs') audio.say(`È il momento delle scale: ${step.flights} rampe. ${phrase('scale')}`);
+    // il primo annuncio si mette in coda: non taglia la frase di partenza
+    const say = text => audio.say(text, { interrupt: index > 0 });
+    if (step.kind === 'prep') say(`Prossimo: ${ex.name}. ${ex.cue}`);
+    else if (step.kind === 'rest') say(phrase('recupero') || 'Recupero.');
+    else if (step.kind === 'stairs') say(`È il momento delle scale: ${step.flights} rampe. ${phrase('scale')}`);
     else {
       const serie = step.sets > 1 ? `Serie ${step.set} di ${step.sets}. ` : step.phase === 'corpo libero' ? '' : `${ex.name}. `;
       const target = step.reps ? `${step.reps} ripetizioni${ex.perSide ? ' per lato' : ''}.` : `${step.seconds} secondi.`;
-      audio.say(`${serie}${target} Via!`);
+      say(`${serie}${target} Via!`);
       audio.beep(1175, 0.25);
     }
   }

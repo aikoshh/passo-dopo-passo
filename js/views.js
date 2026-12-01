@@ -4,7 +4,7 @@ import { esc } from './logic.js';
 import { figure } from './figures.js';
 import { actions, $, toast, confirmAction } from './dom.js';
 import { startSession } from './player.js';
-import { unlock, configure } from './audio.js';
+import { configure } from './audio.js';
 
 export const DAY_NAMES = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -95,7 +95,7 @@ export function today(ctx, root) {
     ${card}
     ${isStandalone() ? '' : '<p class="notice">Per usarla come app su iPhone: in Safari tocca <b>Condividi</b>, poi <b>Aggiungi alla schermata Home</b>. Fallo prima di iniziare: l’app installata tiene i dati separati dal browser.</p>'}`;
 
-  const run = quick => { configure(state); unlock(); startSession(ctx, { workoutId: chosen.id, level: state.profile.level, quick, stairsFlights: quick ? 0 : flights }); };
+  const run = quick => { configure(state); startSession(ctx, { workoutId: chosen.id, level: state.profile.level, quick, stairsFlights: quick ? 0 : flights }); };
   actions(root, {
     start: () => run(false),
     quick: () => run(true),
@@ -156,7 +156,7 @@ export function stairs(ctx, root) {
     ctx.render();
   };
   actions(root, {
-    go() { configure(state); unlock(); startSession(ctx, { level: state.profile.level, stairsOnly: true, stairsFlights: now.flights }); },
+    go() { configure(state); startSession(ctx, { level: state.profile.level, stairsOnly: true, stairsFlights: now.flights }); },
     back() { state.stairsDone = Math.max(0, state.stairsDone - 1); ctx.save(); ctx.render(); },
     async restart() {
       if (!await confirmAction('Ricominciare?', 'Il programma scale torna alla settimana 1. Lo storico resta.', 'Ricomincia')) return;

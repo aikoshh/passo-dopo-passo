@@ -8,32 +8,53 @@ export function configure(state) {
   prefs = { voice: state.config.features.voce, sounds: state.config.features.suoni, rate: state.profile.voiceRate };
 }
 
-export function unlock() {
+// Su iPhone, col tasto silenzioso o in vibrazione, una pagina "ambientale" resta muta.
+// Dichiararsi "riproduzione" chiede di suonare come un video o la musica (iOS recenti).
+function playbackMode() {
+  try { if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback'; } catch { /* non modificabile */ }
+}
+
+// Va chiamata dentro un tocco. Se c'è un testo è lui la prima frase: niente frasi mute da annullare subito.
+export function unlock(text = '', onStatus) {
+  playbackMode();
   try {
-    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state !== 'running') ctx.resume();
-    if (prefs.voice && window.speechSynthesis) {
-      const silent = new SpeechSynthesisUtterance(' ');
-      silent.volume = 0;
-      speechSynthesis.speak(silent);
-    }
-  } catch { /* audio non disponibile: l'app continua in silenzio */ }
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (Context) ctx ||= new Context();
+    if (ctx && ctx.state !== 'running') ctx.resume();
+  } catch { /* suoni non disponibili: l'app continua */ }
+  try {
+    if (!prefs.voice || !window.speechSynthesis) return;
+    if (text) { say(text, { onStatus }); return; }
+    const silent = new SpeechSynthesisUtterance(' ');
+    silent.volume = 0;
+    speechSynthesis.speak(silent);
+  } catch { /* voce non disponibile */ }
 }
 
-function italianVoice() {
-  const voices = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith('it'));
-  return voices.find(v => /alice|federica|emma/i.test(v.name)) || voices[0] || null;
+function italianVoices() {
+  return speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith('it'));
 }
 
-export function say(text, { interrupt = true } = {}) {
+export function diagnostics() {
+  const speech = Boolean(window.speechSynthesis);
+  return { playbackMode: Boolean(globalThis.navigator?.audioSession), speech, italianVoices: speech ? italianVoices().length : 0 };
+}
+
+export function say(text, { interrupt = true, onStatus } = {}) {
   if (!prefs.voice || !text || !window.speechSynthesis) return;
-  if (interrupt) speechSynthesis.cancel();
+  // annullare a vuoto può far perdere la frase successiva su iPhone
+  if (interrupt && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(String(text));
   u.lang = 'it-IT';
-  const voice = italianVoice();
+  const voices = italianVoices();
+  const voice = voices.find(v => /alice|federica|emma/i.test(v.name)) || voices[0];
   if (voice) u.voice = voice;
   u.rate = prefs.rate;
   u.pitch = 1.05;
+  if (onStatus) {
+    u.onstart = () => onStatus('partita');
+    u.onerror = e => onStatus(`errore: ${e.error || 'sconosciuto'}`);
+  }
   speechSynthesis.speak(u);
 }
 
