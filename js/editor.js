@@ -5,10 +5,10 @@ import { defaultConfig } from './defaults.js';
 import { figure, FIGURES } from './figures.js';
 import { actions, $, toast, confirmAction, download } from './dom.js';
 import { dayPicker } from './views.js';
-import { unlock, configure, beep, diagnostics } from './audio.js';
+import { unlock, configure, beep, diagnostics, musicPreview, musicOff } from './audio.js';
 
 const AREAS = { riscaldamento: 'Riscaldamento', gambe: 'Gambe e glutei', addome: 'Addome', braccia: 'Braccia', allungamento: 'Allungamento' };
-const FEATURES = { voce: 'Voce che guida', suoni: 'Suoni', frasi: 'Frasi di incoraggiamento', coriandoli: 'Coriandoli a fine seduta', scale: 'Programma scale', misure: 'Misure e grafici', badge: 'Badge e traguardi' };
+const FEATURES = { voce: 'Voce che guida', suoni: 'Suoni', musica: 'Musica di sottofondo', frasi: 'Frasi di incoraggiamento', coriandoli: 'Coriandoli a fine seduta', scale: 'Programma scale', misure: 'Misure e grafici', badge: 'Badge e traguardi' };
 const PHRASE_LABELS = { apertura: 'Quando apri l’app', bentornata: 'Dopo qualche giorno di pausa', prima: 'Prima di iniziare', durante: 'Durante gli esercizi', fatica: 'Nei momenti di fatica', recupero: 'Nel recupero', scale: 'Sulle scale', dopo: 'A seduta completata', riposo: 'Nei giorni di riposo' };
 const METRICS = { sessions: 'Sedute completate', streak: 'Giorni di serie', flights: 'Rampe totali', weeks: 'Settimane di scale' };
 const PAGES = [
@@ -49,7 +49,7 @@ export function settings(ctx, root) {
 function index(ctx, root) {
   root.innerHTML = `<header class="top"><h1>Impostazioni</h1></header>
     <ul class="menu">${PAGES.map(([id, icon, title, sub]) => `<li><button data-action="open" data-page="${id}"><span aria-hidden="true">${icon}</span><b>${title}</b><small>${sub}</small></button></li>`).join('')}</ul>
-    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.1</p>`;
+    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.2</p>`;
   actions(root, { open: el => go(ctx, el.dataset.page) });
 }
 
@@ -73,7 +73,7 @@ const saved = (ctx, text = 'Salvato.') => { if (ctx.save()) toast(text); else to
 function profilo(ctx, root) {
   const p = ctx.state.profile;
   // la prova usa la velocità scelta anche prima di salvare
-  const trial = () => ({ ...ctx.state, profile: { ...p, voiceRate: Number($('[name=rate]', root).value) } });
+  const trial = () => ({ ...ctx.state, profile: { ...p, voiceRate: Number($('[name=rate]', root).value), musicVolume: Number($('[name=music]', root).value) } });
   page(ctx, root, 'Profilo e preferenze', null, `<form class="main card">
     ${field('Nome', `<input name="name" maxlength="30" value="${esc(p.name)}">`)}
     <fieldset><legend>Giorni di allenamento</legend>${dayPicker(p.trainingDays)}</fieldset>
@@ -84,11 +84,13 @@ function profilo(ctx, root) {
     <button type="button" class="btn secondary" data-action="listen">Ascolta la voce</button>
     <button type="button" class="btn secondary" data-action="tone">Prova il bip</button>
     <p class="notice" id="audio-status" role="status">Alza il volume con i tasti laterali mentre ascolti.</p>
+    ${field('Volume della musica', `<input name="music" type="range" min="0" max="1" step="0.1" value="${p.musicVolume}">`)}
+    <button type="button" class="btn secondary" data-action="song">Ascolta la musica</button>
     <button class="btn primary">Salva</button></form>`, {
     submit(data) {
       const days = data.getAll('days').map(Number);
       if (!days.length) { toast('Scegli almeno un giorno.'); return; }
-      Object.assign(p, { name: String(data.get('name')).trim(), trainingDays: days, level: Number(data.get('level')), stepsPerFlight: Number(data.get('steps')), theme: data.get('theme'), voiceRate: Number(data.get('rate')) });
+      Object.assign(p, { name: String(data.get('name')).trim(), trainingDays: days, level: Number(data.get('level')), stepsPerFlight: Number(data.get('steps')), theme: data.get('theme'), voiceRate: Number(data.get('rate')), musicVolume: Number(data.get('music')) });
       saved(ctx); ctx.applyTheme();
     },
     map: {
@@ -104,6 +106,14 @@ function profilo(ctx, root) {
         box.textContent = 'Avvio della voce…';
         unlock(`Ciao${p.name ? ` ${p.name}` : ''}! Sono qui per fare il tifo per te.`, status => { result = status; report(); });
         setTimeout(() => { if (!result) report(); }, 3000);
+      },
+      song() {
+        if (!ctx.state.config.features.musica) { toast('La musica è spenta: accendila in Funzioni e tempi.'); return; }
+        musicOff();
+        configure(trial());
+        unlock();
+        musicPreview();
+        toast('Otto secondi di assaggio.');
       },
       tone() {
         if (!ctx.state.config.features.suoni) { toast('I suoni sono spenti: accendili in Funzioni e tempi.'); return; }

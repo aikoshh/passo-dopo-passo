@@ -1,11 +1,17 @@
-// Voce, bip e schermo acceso. Su iPhone l'audio parte solo dopo un tocco: vedi unlock().
+// Voce, bip, musica e schermo acceso. Su iPhone l'audio parte solo dopo un tocco: vedi unlock().
+import { createMusic } from './music.js';
+
 let ctx = null;
 let lock = null;
 let wantLock = false;
-let prefs = { voice: true, sounds: true, rate: 1 };
+let prefs = { voice: true, sounds: true, rate: 1, music: 0.5 };
+let duckTimer = null;
+let previewTimer = null;
+const music = createMusic(() => ctx);
 
 export function configure(state) {
-  prefs = { voice: state.config.features.voce, sounds: state.config.features.suoni, rate: state.profile.voiceRate };
+  const { voce, suoni, musica } = state.config.features;
+  prefs = { voice: voce, sounds: suoni, rate: state.profile.voiceRate, music: musica ? state.profile.musicVolume : 0 };
 }
 
 // Su iPhone, col tasto silenzioso o in vibrazione, una pagina "ambientale" resta muta.
@@ -51,14 +57,36 @@ export function say(text, { interrupt = true, onStatus } = {}) {
   if (voice) u.voice = voice;
   u.rate = prefs.rate;
   u.pitch = 1.05;
-  if (onStatus) {
-    u.onstart = () => onStatus('partita');
-    u.onerror = e => onStatus(`errore: ${e.error || 'sconosciuto'}`);
-  }
+  // la musica si abbassa mentre si parla; il timer copre i telefoni che non avvisano della fine
+  duck(true, (String(text).length * 90) / prefs.rate + 1500);
+  if (onStatus) u.onstart = () => onStatus('partita');
+  u.onend = () => { if (!speechSynthesis.pending) duck(false); };
+  u.onerror = e => onStatus?.(`errore: ${e.error || 'sconosciuto'}`);
   speechSynthesis.speak(u);
 }
 
-export const hush = () => window.speechSynthesis?.cancel();
+function duck(on, forMs) {
+  clearTimeout(duckTimer);
+  music.duck(on);
+  if (on && forMs) {
+    duckTimer = setTimeout(() => music.duck(false), forMs);
+    duckTimer.unref?.();
+  }
+}
+
+export const hush = () => { window.speechSynthesis?.cancel(); duck(false); };
+
+export function musicOn() {
+  clearTimeout(previewTimer);
+  try { music.start(prefs.music); } catch { music.stop(); }
+}
+export const musicOff = () => { clearTimeout(previewTimer); music.stop(); };
+export const musicMood = name => music.mood(name);
+export function musicPreview(seconds = 8) {
+  music.mood('carica');
+  musicOn();
+  previewTimer = setTimeout(musicOff, seconds * 1000);
+}
 
 export function beep(freq = 880, seconds = 0.12, delay = 0) {
   if (!prefs.sounds || !ctx) return;
@@ -87,4 +115,10 @@ export function keepAwake(on) {
   else { lock?.release().catch(() => {}); lock = null; }
 }
 
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', requestLock);
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    // dopo una telefonata o un cambio app, iPhone può lasciare l'audio fermo
+    if (document.visibilityState === 'visible' && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    requestLock();
+  });
+}

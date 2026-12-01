@@ -66,6 +66,7 @@ export function normalizeState(raw) {
       reminderTime: /^\d{2}:\d{2}$/.test(p.reminderTime) ? p.reminderTime : '18:00',
       theme: ['auto', 'chiaro', 'scuro'].includes(p.theme) ? p.theme : 'auto',
       voiceRate: clamp(num(p.voiceRate, 1), 0.6, 1.4),
+      musicVolume: clamp(num(p.musicVolume, 0.5), 0, 1),
       onboarded: p.onboarded === true,
     },
     history: arr(s.history).filter(dated),

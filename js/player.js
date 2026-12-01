@@ -45,6 +45,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       close,
       begin() {
         audio.unlock(text);
+        audio.musicOn();
         audio.keepAwake(true);
         ticker = setInterval(tick, 200);
         next();
@@ -106,6 +107,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     const ex = step.kind === 'stairs' ? null : exerciseOf(step);
     const workIndex = steps.slice(0, index).reduce((n, s) => n + s.seconds, 0);
     const gentle = ex?.gentle && byId.get(ex.gentle);
+    audio.musicMood(step.phase === 'allungamento' ? 'calma' : 'carica');
     let title, sub, big, label, primary, extra = '', say = '';
 
     if (step.kind === 'prep') {
@@ -138,7 +140,8 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       <header>
         <button class="p-close" data-action="close" aria-label="Chiudi la seduta">✕</button>
         <div class="p-progress"><span>${PHASE[step.phase] || ''}</span><progress max="${total}" value="${workIndex}"></progress></div>
-        <button class="p-close" data-action="pause" id="pause" aria-label="Pausa">❚❚</button>
+        <button class="p-close" data-action="music" aria-label="Musica" aria-pressed="${config.features.musica}">♫</button>
+        <button class="p-close" data-action="pause" id="pause" aria-label="${timer.paused ? 'Riprendi' : 'Pausa'}">${timer.paused ? '▶' : '❚❚'}</button>
       </header>
       <div class="p-stage">${step.kind === 'stairs' ? stairsArt(step.flights, flights) : figure(ex.figure)}</div>
       <h1>${esc(title)}</h1>
@@ -159,7 +162,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     </div>`;
 
     actions(root, {
-      close, pause: togglePause, prev: previous, gentle: useGentle, hurt,
+      close, music: toggleMusic, pause: togglePause, prev: previous, gentle: useGentle, hurt,
       next() { if (step.kind === 'work') workDone++; resumeIfPaused(); next(); },
       skip() { resumeIfPaused(); skipExercise(); },
       more() { activeSeconds += timer.elapsed(); const left = timer.remaining() + 15; step = { ...step, seconds: left }; timer.start(left); ui.second = null; },
@@ -212,6 +215,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     const wasPaused = timer.paused;
     timer.pause();
     audio.hush();
+    audio.musicOff();
     const ex = step.kind === 'stairs' ? null : exerciseOf(step);
     const gentle = ex?.gentle && byId.get(ex.gentle);
     const choice = await choose('Fermati un momento',
@@ -223,14 +227,23 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
         { label: 'Sto bene, continuo', value: 'go', kind: 'quiet' },
       ].filter(Boolean));
     busy = false;
-    if (!wasPaused) timer.resume();
+    if (!wasPaused) { timer.resume(); audio.musicOn(); }
     if (choice === 'gentle') useGentle();
     else if (choice === 'skip') { resumeIfPaused(); skipExercise(); }
     else if (choice === 'stop') close();
   }
 
+  function toggleMusic() {
+    config.features.musica = !config.features.musica;
+    ctx.save();
+    audio.configure(state);
+    $('[data-action="music"]', root).setAttribute('aria-pressed', String(config.features.musica));
+    if (config.features.musica && !timer.paused) audio.musicOn(); else audio.musicOff();
+    if (config.features.musica && !state.profile.musicVolume) toast('Il volume della musica è a zero: alzalo dal Profilo.');
+  }
+
   function togglePause() {
-    if (timer.paused) timer.resume(); else { timer.pause(); audio.hush(); }
+    if (timer.paused) { timer.resume(); audio.musicOn(); } else { timer.pause(); audio.hush(); audio.musicOff(); }
     showPause();
   }
   function showPause() {
@@ -240,7 +253,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     b.setAttribute('aria-label', timer.paused ? 'Riprendi' : 'Pausa');
     root.classList.toggle('is-paused', timer.paused);
   }
-  function resumeIfPaused() { if (timer.paused) { timer.resume(); showPause(); } }
+  function resumeIfPaused() { if (timer.paused) { timer.resume(); audio.musicOn(); showPause(); } }
 
   function tick() {
     if (finished || !step || timer.paused || busy) return;
@@ -328,6 +341,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       </fieldset>
       <button class="btn primary huge" data-action="done">Fine</button>
     </div>`;
+    audio.musicOff();
     audio.fanfare();
     setTimeout(() => audio.say(`Seduta completata! ${text}`), 600);
     if (config.features.coriandoli) confetti(root);
@@ -355,6 +369,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     const wasPaused = timer.paused;
     timer.pause();
     audio.hush();
+    audio.musicOff();
     const worth = workDone > 0 || flights > 0;
     const choice = await choose('Vuoi fermarti?', worth ? 'Quello che hai fatto vale. Puoi salvarlo.' : 'Puoi riprovare quando vuoi.', [
       { label: 'Continuo l’allenamento', value: 'go', kind: 'primary' },
@@ -364,7 +379,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     busy = false;
     if (choice === 'save') { countTime(); record(true); leave(); toast('Salvato. Ben fatto per quello che hai fatto!'); }
     else if (choice === 'drop') leave();
-    else if (!wasPaused) timer.resume();
+    else if (!wasPaused) { timer.resume(); audio.musicOn(); }
     showPause();
   }
 
@@ -372,6 +387,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     finished = true;
     clearInterval(ticker);
     audio.hush();
+    audio.musicOff();
     audio.keepAwake(false);
     root.hidden = true;
     root.innerHTML = '';

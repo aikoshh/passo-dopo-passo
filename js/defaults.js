@@ -145,7 +145,7 @@ export function defaultConfig() {
     stairsPlan: STAIRS_PLAN,
     phrases: PHRASES,
     badges: BADGES,
-    features: { voce: true, suoni: true, frasi: true, coriandoli: true, scale: true, misure: true, badge: true },
+    features: { voce: true, suoni: true, musica: true, frasi: true, coriandoli: true, scale: true, misure: true, badge: true },
     // secondi, tranne stairsMinutes
     timing: { prep: 12, rest: 25, autoFit: true, mainMinutes: 13, stairsMinutes: 9, countReps: true },
   });
