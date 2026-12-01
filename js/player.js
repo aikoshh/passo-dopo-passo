@@ -389,6 +389,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
     audio.hush();
     audio.musicOff();
     audio.keepAwake(false);
+    audio.release();
     root.hidden = true;
     root.innerHTML = '';
     root.onclick = null;

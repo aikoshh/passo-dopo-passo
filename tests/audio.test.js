@@ -65,3 +65,55 @@ test('il resoconto dice se il silenzioso si può superare e quante voci italiane
   phone({});
   assert.equal(audio.diagnostics().playbackMode, false);
 });
+
+// lettore di file audio simulato
+const players = [];
+class FakeAudio {
+  constructor(src) { this.src = src; this.loop = false; this.plays = 0; this.paused = true; this.fail = null; players.push(this); }
+  setAttribute() {}
+  play() { this.plays++; if (FakeAudio.refuse) return Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; }
+}
+
+test('il file audio generato ha un’intestazione WAV corretta', () => {
+  const bytes = audio.wavBytes(new Int16Array([0, 1000, -1000]), 8000);
+  const view = new DataView(bytes.buffer);
+  const text = (from, to) => String.fromCharCode(...bytes.slice(from, to));
+  assert.equal(text(0, 4), 'RIFF');
+  assert.equal(text(8, 16), 'WAVEfmt ');
+  assert.equal(view.getUint32(24, true), 8000);
+  assert.equal(view.getUint32(40, true), 6);
+  assert.equal(bytes.length, 50);
+  assert.equal(view.getInt16(46, true), 1000);
+});
+
+test('senza lettore di file lo sblocco non dà errori', () => {
+  phone({});
+  delete globalThis.Audio;
+  assert.doesNotThrow(() => { audio.unlock('x'); audio.release(); });
+});
+
+test('allo sblocco parte una sola traccia silenziosa in ciclo, e si ferma al rilascio', () => {
+  phone({}); globalThis.Audio = FakeAudio; players.length = 0;
+  audio.unlock(); audio.unlock();
+  assert.equal(players.length, 1);
+  assert.equal(players[0].loop, true);
+  assert.equal(players[0].paused, false);
+  audio.release();
+  assert.equal(players[0].paused, true);
+  audio.unlock();
+  assert.equal(players[0].paused, false);
+});
+
+test('la prova col file audio riferisce se il telefono lo avvia o lo rifiuta', async () => {
+  phone({}); globalThis.Audio = FakeAudio;
+  FakeAudio.refuse = false;
+  assert.equal(await audio.fileBeep(), 'avviato');
+  FakeAudio.refuse = true;
+  assert.equal(await audio.fileBeep(), 'errore: NotAllowedError');
+  FakeAudio.refuse = false;
+});
+
+test('il resoconto dei suoni dice in che stato è il motore audio', () => {
+  assert.equal(audio.engineState(), 'assente');
+});

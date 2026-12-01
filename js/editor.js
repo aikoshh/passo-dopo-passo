@@ -5,7 +5,7 @@ import { defaultConfig } from './defaults.js';
 import { figure, FIGURES } from './figures.js';
 import { actions, $, toast, confirmAction, download } from './dom.js';
 import { dayPicker } from './views.js';
-import { unlock, configure, beep, diagnostics, musicPreview, musicOff } from './audio.js';
+import { unlock, configure, beep, diagnostics, musicPreview, musicOff, release, fileBeep, engineState, engineTime } from './audio.js';
 
 const AREAS = { riscaldamento: 'Riscaldamento', gambe: 'Gambe e glutei', addome: 'Addome', braccia: 'Braccia', allungamento: 'Allungamento' };
 const FEATURES = { voce: 'Voce che guida', suoni: 'Suoni', musica: 'Musica di sottofondo', frasi: 'Frasi di incoraggiamento', coriandoli: 'Coriandoli a fine seduta', scale: 'Programma scale', misure: 'Misure e grafici', badge: 'Badge e traguardi' };
@@ -49,7 +49,7 @@ export function settings(ctx, root) {
 function index(ctx, root) {
   root.innerHTML = `<header class="top"><h1>Impostazioni</h1></header>
     <ul class="menu">${PAGES.map(([id, icon, title, sub]) => `<li><button data-action="open" data-page="${id}"><span aria-hidden="true">${icon}</span><b>${title}</b><small>${sub}</small></button></li>`).join('')}</ul>
-    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.2</p>`;
+    <p class="muted">I tuoi dati restano solo su questo telefono. Versione 1.3</p>`;
   actions(root, { open: el => go(ctx, el.dataset.page) });
 }
 
@@ -72,6 +72,16 @@ const saved = (ctx, text = 'Salvato.') => { if (ctx.save()) toast(text); else to
 /* ---------- profilo ---------- */
 function profilo(ctx, root) {
   const p = ctx.state.profile;
+  // resoconto tecnico: dopo un secondo si controlla se il motore audio sta davvero andando
+  const phoneInfo = () => `Modalità riproduzione: ${diagnostics().playbackMode ? 'sì' : 'no'}. Sistema: ${navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g)?.join(', ') || 'non rilevato'}.`;
+  const engineReport = label => {
+    const start = engineTime();
+    $('#audio-status', root).textContent = `${label} in corso…`;
+    setTimeout(() => {
+      const box = $('#audio-status', root);
+      if (box) box.textContent = `${label}: motore ${engineState()}, ${engineTime() > start ? 'in movimento' : 'fermo'}. ${phoneInfo()}`;
+    }, 1000);
+  };
   // la prova usa la velocità scelta anche prima di salvare
   const trial = () => ({ ...ctx.state, profile: { ...p, voiceRate: Number($('[name=rate]', root).value), musicVolume: Number($('[name=music]', root).value) } });
   page(ctx, root, 'Profilo e preferenze', null, `<form class="main card">
@@ -83,6 +93,7 @@ function profilo(ctx, root) {
     ${field('Velocità della voce', `<input name="rate" type="range" min="0.6" max="1.4" step="0.1" value="${p.voiceRate}">`)}
     <button type="button" class="btn secondary" data-action="listen">Ascolta la voce</button>
     <button type="button" class="btn secondary" data-action="tone">Prova il bip</button>
+    <button type="button" class="btn secondary" data-action="filetone">Prova il bip 2 (file audio)</button>
     <p class="notice" id="audio-status" role="status">Alza il volume con i tasti laterali mentre ascolti.</p>
     ${field('Volume della musica', `<input name="music" type="range" min="0" max="1" step="0.1" value="${p.musicVolume}">`)}
     <button type="button" class="btn secondary" data-action="song">Ascolta la musica</button>
@@ -104,8 +115,10 @@ function profilo(ctx, root) {
           box.textContent = `Voce: ${result || (d.speech ? 'non è partita' : 'non disponibile su questo telefono')}. Suono col silenzioso: ${d.playbackMode ? 'richiesto' : 'non richiedibile (aggiorna iOS)'}. Voci italiane trovate: ${d.italianVoices}.`;
         };
         box.textContent = 'Avvio della voce…';
+        release(20000);
         unlock(`Ciao${p.name ? ` ${p.name}` : ''}! Sono qui per fare il tifo per te.`, status => { result = status; report(); });
         setTimeout(() => { if (!result) report(); }, 3000);
+        release(20000);
       },
       song() {
         if (!ctx.state.config.features.musica) { toast('La musica è spenta: accendila in Funzioni e tempi.'); return; }
@@ -113,13 +126,20 @@ function profilo(ctx, root) {
         configure(trial());
         unlock();
         musicPreview();
-        toast('Otto secondi di assaggio.');
+        release(12000);
+        engineReport('Musica');
       },
       tone() {
         if (!ctx.state.config.features.suoni) { toast('I suoni sono spenti: accendili in Funzioni e tempi.'); return; }
         configure(trial());
         unlock();
         [0, 0.5, 1].forEach(delay => beep(880, 0.35, delay));
+        release(6000);
+        engineReport('Bip 1');
+      },
+      async filetone() {
+        const result = await fileBeep();
+        $('#audio-status', root).textContent = `Bip 2 (file audio): ${result}. ${phoneInfo()}`;
       },
     },
   });

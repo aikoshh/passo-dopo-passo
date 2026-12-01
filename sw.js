@@ -1,5 +1,5 @@
 // Funzionamento senza internet. Cambia VERSIONE a ogni pubblicazione.
-const VERSIONE = 'pdp-v3';
+const VERSIONE = 'pdp-v4';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/main.js', 'js/defaults.js', 'js/logic.js', 'js/timer.js', 'js/store.js', 'js/audio.js',

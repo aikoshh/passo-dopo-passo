@@ -20,9 +20,62 @@ function playbackMode() {
   try { if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback'; } catch { /* non modificabile */ }
 }
 
+/* ---------- file audio veri ---------- */
+const RATE = 8000;
+let keeper = null;
+let releaseTimer = null;
+
+export function wavBytes(samples, rate) {
+  const bytes = new Uint8Array(44 + samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (at, s) => [...s].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
+  text(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((v, i) => view.setInt16(44 + i * 2, v, true));
+  return bytes;
+}
+
+const player = samples => {
+  const a = new globalThis.Audio(URL.createObjectURL(new Blob([wavBytes(samples, RATE)], { type: 'audio/wav' })));
+  a.setAttribute('playsinline', '');
+  return a;
+};
+
+// Una traccia muta in ciclo: serve a spostare anche bip e musica sul canale "multimediale" dell'iPhone.
+function keepMediaChannel() {
+  clearTimeout(releaseTimer);
+  if (!globalThis.Audio) return;
+  try {
+    if (!keeper) { keeper = player(new Int16Array(RATE)); keeper.loop = true; }
+    if (keeper.paused) keeper.play()?.catch(() => {});
+  } catch { keeper = null; }
+}
+
+export function release(afterMs = 0) {
+  clearTimeout(releaseTimer);
+  if (!afterMs) { keeper?.pause(); return; }
+  releaseTimer = setTimeout(() => keeper?.pause(), afterMs);
+}
+
+// Prova di confronto: tre bip riprodotti come file, senza passare dal motore audio.
+export async function fileBeep() {
+  const samples = Int16Array.from({ length: RATE * 1.4 }, (_, i) => {
+    const t = i / RATE;
+    return t % 0.5 < 0.3 ? Math.round(Math.sin(2 * Math.PI * 880 * t) * 12000) : 0;
+  });
+  try { await player(samples).play(); return 'avviato'; } catch (e) { return `errore: ${e.name}`; }
+}
+
+export const engineState = () => ctx?.state ?? 'assente';
+export const engineTime = () => ctx?.currentTime ?? 0;
+
 // Va chiamata dentro un tocco. Se c'è un testo è lui la prima frase: niente frasi mute da annullare subito.
 export function unlock(text = '', onStatus) {
   playbackMode();
+  keepMediaChannel();
   try {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (Context) ctx ||= new Context();
