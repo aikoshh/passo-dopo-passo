@@ -80,16 +80,16 @@ export function today(ctx, root) {
       <div class="hero-art">${figure(first?.figure)}</div>
       <p class="hero-when">${doneToday ? 'Oggi hai già fatto la tua parte. Se ne hai voglia:' : planned ? 'La seduta di oggi' : 'Oggi è riposo. Se ti va di muoverti:'}</p>
       <h2>${esc(chosen.name)}</h2>
-      <p>${esc(chosen.focus)}</p>
       <p class="hero-meta">${minutes} minuti, livello ${state.profile.level}${flights ? `, ${flights} rampe` : ''}</p>
       <button class="btn primary huge" data-action="start">Inizia</button>
       <button class="btn secondary" data-action="quick">Ho solo 10 minuti</button>
+      <p>${esc(chosen.focus)}</p>
     </section>
     <div class="chips" role="group" aria-label="Scegli la scheda">${state.config.workouts.map(w =>
       `<button class="chip" data-action="pick" data-id="${esc(w.id)}" aria-pressed="${w.id === chosen.id}">${esc(w.name)}</button>`).join('')}</div>`;
   }
 
-  root.innerHTML = `<header class="top"><p class="date">${esc(longDate(key))}</p><h1>${esc(hello)}</h1></header>
+  root.innerHTML = `<header class="top today-top"><p class="date">${esc(longDate(key))}</p><h1>${esc(hello)}</h1></header>
     ${weekClimb(state, key)}
     <p class="streak">${s.streak ? `🔥 <b>${s.streak}</b> ${s.streak === 1 ? 'giorno' : 'giorni'} di serie. Il riposo previsto non la interrompe.` : 'La prossima serie comincia con la prossima seduta.'}</p>
     ${card}
@@ -138,6 +138,7 @@ export function stairs(ctx, root) {
       ${now.flights ? `<button class="btn ${planned && !climbedToday ? 'primary huge' : 'secondary'}" data-action="go">${planned && !climbedToday ? 'Faccio solo le scale' : 'Faccio comunque delle rampe'}</button>` : ''}
     </section>
     <p>Le scale fanno già parte della seduta di 30 minuti. Il programma avanza quando completi le rampe del giorno: se salti, riparti da dove eri.</p>
+    <p class="muted">Le scale aiutano a consumare energia. Per dimagrire contano molto anche l’alimentazione, il sonno e la costanza.</p>
     <section class="card"><h2>Prova iniziale</h2>
       <p>Sali e scendi con calma per 3 minuti e conta le rampe salite. Devi riuscire a parlare. Il programma si adatta al risultato.</p>
       <form class="inline" id="test"><label class="field">Rampe in 3 minuti<input name="n" type="number" inputmode="numeric" min="1" max="30" required value="${state.profile.stairsTest ?? ''}"></label><button class="btn secondary">Salva</button></form>

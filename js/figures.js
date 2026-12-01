@@ -119,6 +119,13 @@ const POSES = {
   ],
 };
 
+// appoggi: muro o sedia
+const PROPS = {
+  muro: 'M32 8V95',
+  flessmuro: 'M90 8V95',
+  dip: 'M18 24V95 M18 61H40 M38 61V95',
+};
+
 export const FIGURES = Object.keys(POSES);
 
 const anim = (attr, a, b) => `<animate attributeName="${attr}" values="${a};${b};${a}" dur="2.8s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
@@ -131,5 +138,5 @@ export function figure(name, { still = false } = {}) {
   // le gambe e le braccia "dietro" sono più chiare per dare profondità
   const lines = a.lines.map((points, i) => `<polyline class="${i === 2 || i === 4 ? 'far' : ''}" points="${points}">${reduce ? '' : anim('points', points, b.lines[i])}</polyline>`);
   const order = [lines[2], lines[4], lines[0], lines[3], lines[1]].join('');
-  return `<svg class="figure" viewBox="0 0 120 100" aria-hidden="true"><line class="floor" x1="6" y1="95" x2="114" y2="95"/>${order}<circle cx="${ax}" cy="${ay}" r="7.5">${reduce ? '' : anim('cx', ax, bx) + anim('cy', ay, by)}</circle></svg>`;
+  return `<svg class="figure" viewBox="0 0 120 100" aria-hidden="true"><line class="floor" x1="6" y1="95" x2="114" y2="95"/>${Object.hasOwn(PROPS, name) ? `<path class="prop" d="${PROPS[name]}"/>` : ''}${order}<circle cx="${ax}" cy="${ay}" r="7.5">${reduce ? '' : anim('cx', ax, bx) + anim('cy', ay, by)}</circle></svg>`;
 }

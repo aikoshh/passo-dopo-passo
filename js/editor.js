@@ -118,6 +118,7 @@ function funzioni(ctx, root) {
       timing.autoFit = data.has('autoFit');
       for (const k of ['prep', 'mainMinutes', 'rest', 'stairsMinutes']) timing[k] = Number(data.get(k));
       saved(ctx);
+      ctx.render(); // le sezioni spente spariscono subito
     },
   });
 }

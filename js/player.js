@@ -162,7 +162,7 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       next() { if (step.kind === 'work') workDone++; resumeIfPaused(); next(); },
       skip() { resumeIfPaused(); skipExercise(); },
       more() { activeSeconds += timer.elapsed(); const left = timer.remaining() + 15; step = { ...step, seconds: left }; timer.start(left); ui.second = null; },
-      flight() { flights++; audio.beep(988, 0.1); refreshStairs(); if (flights === step.flights) { audio.say(`Obiettivo raggiunto! ${phrase('dopo')}`); endStairs(); } else if (flights % 2 === 0) { const p = phrase(flights >= step.flights / 2 ? 'fatica' : 'scale'); $('#phrase', root).textContent = p; audio.say(`${flights}. ${p}`); } else audio.say(String(flights)); },
+      flight() { flights++; audio.beep(988, 0.1); refreshStairs(); if (flights === step.flights) { endStairs(); audio.say(`Obiettivo scale raggiunto! Ora allunghiamo.`); } else if (flights % 2 === 0) { const p = phrase(flights >= step.flights / 2 ? 'fatica' : 'scale'); $('#phrase', root).textContent = p; audio.say(`${flights}. ${p}`); } else audio.say(String(flights)); },
       unflight() { flights = Math.max(0, flights - 1); refreshStairs(); },
       endStairs,
     });
@@ -267,7 +267,8 @@ export function startSession(ctx, { workoutId, level, quick = false, stairsFligh
       if (side !== ui.side) { ui.side = side; ui.rep = 0; audio.beep(660, 0.3); audio.say('Cambia lato!'); }
       else if (shown > ui.rep) {
         ui.rep = shown;
-        audio.say(shown === step.reps - 2 && step.reps > 4 ? `${shown}. ${phrase('fatica')}` : String(shown));
+        // il primo numero non taglia la presentazione della serie
+        audio.say(shown === step.reps - 2 && step.reps > 4 ? `${shown}. ${phrase('fatica')}` : String(shown), { interrupt: shown > 1 });
       }
       big.textContent = ex.perSide && side === 1 && doneReps >= step.reps * 2 ? step.reps : shown;
     } else {
